@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ядро 7×7 — Оригинальная стратегическая игра</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">D4</div>
+        <div>
+          <h1>Ядро 7×7</h1>
+          <p class="brand-subtitle">Оригинальная пошаговая стратегия с механикой Ядра и бокового захвата</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Разделы игры">
+        <button class="nav-tab active" data-tab="play" role="tab" aria-selected="true">Игра</button>
+        <button class="nav-tab" data-tab="testing" role="tab" aria-selected="false">Тестирование</button>
+        <button class="nav-tab" data-tab="rules" role="tab" aria-selected="false">Правила</button>
+      </nav>
+    </header>
+
+    <!-- ==================== ВКЛАДКА: ИГРА ==================== -->
+    <main id="tab-play" class="tab-panel active">
+      <div class="play-layout">
+        <!-- Левая/Центральная область: доска и инспектор -->
+        <section class="board-column">
+          <div class="status-banner" id="game-status-banner">
+            <div class="turn-pill" id="turn-indicator">
+              <span class="turn-dot white"></span>
+              <span id="turn-text">Ход белых</span>
+            </div>
+            <div class="move-counter-pill" id="move-counter-display">
+              Полных ходов: <strong>0</strong> / <span>150</span>
+            </div>
+          </div>
+
+          <div class="score-strip">
+            <div class="player-card white-card" id="white-score-card">
+              <div class="player-card-head">
+                <span class="piece-swatch white"></span>
+                <span class="player-title">Белые</span>
+                <span class="core-holder-badge hidden" id="white-core-badge">На Ядре D4</span>
+              </div>
+              <div class="player-scoreboard">
+                <div class="score-main-box">
+                  <span class="metric-label">Очки</span>
+                  <div class="score-hero">
+                    <strong id="white-score" class="score-hero-value">6</strong>
+                    <span class="score-hero-goal">/ 10</span>
+                  </div>
+                </div>
+                <div class="pieces-count-box">
+                  <span class="metric-label">Фигуры</span>
+                  <strong id="white-pieces">6</strong><span class="metric-goal"> / 6</span>
+                </div>
+              </div>
+              <div class="score-bar-track"><div id="white-score-bar" class="score-bar-fill white" style="width: 60%;"></div></div>
+            </div>
+
+            <div class="player-card black-card" id="black-score-card">
+              <div class="player-card-head">
+                <span class="piece-swatch black"></span>
+                <span class="player-title">Чёрные</span>
+                <span class="core-holder-badge hidden" id="black-core-badge">На Ядре D4</span>
+              </div>
+              <div class="player-scoreboard">
+                <div class="score-main-box">
+                  <span class="metric-label">Очки</span>
+                  <div class="score-hero">
+                    <strong id="black-score" class="score-hero-value">6</strong>
+                    <span class="score-hero-goal">/ 10</span>
+                  </div>
+                </div>
+                <div class="pieces-count-box">
+                  <span class="metric-label">Фигуры</span>
+                  <strong id="black-pieces">6</strong><span class="metric-goal"> / 6</span>
+                </div>
+              </div>
+              <div class="score-bar-track"><div id="black-score-bar" class="score-bar-fill black" style="width: 60%;"></div></div>
+            </div>
+          </div>
+
+          <div class="assist-toolbar">
+            <button id="btn-hint-move" class="btn btn-secondary btn-sm">Подсказать ход</button>
+            <label class="toggle-chip">
+              <input type="checkbox" id="toggle-attack-arrows" />
+              <span>Стрелочки атак врага</span>
+            </label>
+          </div>
+
+          <div class="board-wrapper">
+            <div class="board-stage" id="board-stage">
+              <div id="board-grid" class="board-grid" role="grid" aria-label="Игровое поле 7 на 7"></div>
+              <svg id="board-arrows-svg" class="board-arrows-svg" aria-hidden="true"></svg>
+            </div>
+          </div>
+
+          <!-- Инспектор выбранной или наведённой фигуры -->
+          <div class="inspector-bar" id="piece-inspector">
+            <span class="inspector-title">Инспектор фигуры:</span>
+            <span id="inspector-text">Наведите курсор на фигуру или выберите её для просмотра цветового режима и ходов.</span>
+          </div>
+
+          <div class="hint-bar hidden" id="hint-bar">
+            <span class="hint-title">Лучший ход:</span>
+            <span id="hint-text"></span>
+          </div>
+
+          <div class="board-legend">
+            <span class="legend-item"><i class="swatch core"></i> Ядро D4</span>
+            <span class="legend-item"><i class="swatch zone"></i> Центральная зона 3×3</span>
+            <span class="legend-item"><i class="swatch move-dot"></i> Доступный ход</span>
+            <span class="legend-item"><i class="swatch lateral-dot"></i> Боковой захват</span>
+            <span class="legend-item"><i class="swatch arrow-theirs"></i> Возможная атака врага</span>
+          </div>
+        </section>
+
+        <!-- Правая панель: настройки, управление и журнал ходов -->
+        <aside class="sidebar-column">
+          <div class="panel-card">
+            <h2>Режим и управление</h2>
+
+            <div class="form-group">
+              <label for="game-mode-select">Режим игры</label>
+              <select id="game-mode-select">
+                <option value="human_vs_human">Человек против человека</option>
+                <option value="human_vs_bot" selected>Человек против бота</option>
+                <option value="bot_vs_bot">Бот против бота (ручной / пошаговый)</option>
+                <option value="bot_auto_watch">Просмотр автопартии двух ботов</option>
+              </select>
+            </div>
+
+            <div id="human-side-row" class="form-group">
+              <label for="human-side-select">Сторона игрока</label>
+              <select id="human-side-select">
+                <option value="white" selected>Белые (ходят первыми)</option>
+                <option value="black">Чёрные</option>
+              </select>
+            </div>
+
+            <div id="white-bot-settings" class="bot-config-box hidden">
+              <div class="bot-config-title">Бот за белых</div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="white-bot-strategy">Стратегия</label>
+                  <select id="white-bot-strategy"></select>
+                </div>
+                <div class="form-group">
+                  <label for="white-bot-difficulty">Сложность</label>
+                  <select id="white-bot-difficulty"></select>
+                </div>
+              </div>
+            </div>
+
+            <div id="black-bot-settings" class="bot-config-box">
+              <div class="bot-config-title" id="black-bot-title">Бот-соперник</div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="black-bot-strategy">Стратегия</label>
+                  <select id="black-bot-strategy"></select>
+                </div>
+                <div class="form-group">
+                  <label for="black-bot-difficulty">Сложность</label>
+                  <select id="black-bot-difficulty"></select>
+                </div>
+              </div>
+            </div>
+
+            <div id="bot-playback-controls" class="bot-playback hidden">
+              <div class="form-group">
+                <label for="bot-speed-select">Скорость ходов ботов</label>
+                <select id="bot-speed-select">
+                  <option value="900">Медленно (0.9 с)</option>
+                  <option value="450" selected>Средне (0.45 с)</option>
+                  <option value="140">Быстро (0.14 с)</option>
+                </select>
+              </div>
+              <div class="btn-row">
+                <button id="btn-bot-toggle" class="btn btn-accent">Пауза</button>
+                <button id="btn-bot-step" class="btn btn-secondary">Следующий ход</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="max-moves-input">Лимит полных ходов до ничьей</label>
+              <input id="max-moves-input" type="number" min="10" max="1000" step="5" value="150" />
+            </div>
+
+            <div class="btn-grid">
+              <button id="btn-new-game" class="btn btn-primary">Новая игра</button>
+              <button id="btn-restart-game" class="btn btn-secondary">Перезапустить</button>
+              <button id="btn-undo-move" class="btn btn-secondary">Отменить ход</button>
+            </div>
+          </div>
+
+          <div class="panel-card log-card">
+            <div class="card-header-row">
+              <h2>Журнал ходов</h2>
+              <span class="badge-muted" id="log-count-badge">0 ходов</span>
+            </div>
+            <ol id="move-log-list" class="move-log-list">
+              <li class="move-log-empty">Партия ещё не началась. Белые ходят первыми.</li>
+            </ol>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- ==================== ВКЛАДКА: ТЕСТИРОВАНИЕ ==================== -->
+    <main id="tab-testing" class="tab-panel">
+      <div class="testing-grid">
+        <!-- Левая колонка: управление симуляциями и автотестами -->
+        <section class="testing-controls-col">
+          <div class="panel-card">
+            <h2>Серия партий между ботами</h2>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="sim-white-strategy">Белые — стратегия</label>
+                <select id="sim-white-strategy"></select>
+              </div>
+              <div class="form-group">
+                <label for="sim-white-difficulty">Сложность</label>
+                <select id="sim-white-difficulty"></select>
+              </div>
+            </div>
+
+            <div class="swap-row">
+              <button id="btn-swap-bots" class="btn btn-ghost">⇄ Поменять стороны ботов</button>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="sim-black-strategy">Чёрные — стратегия</label>
+                <select id="sim-black-strategy"></select>
+              </div>
+              <div class="form-group">
+                <label for="sim-black-difficulty">Сложность</label>
+                <select id="sim-black-difficulty"></select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="sim-games-count">Количество партий</label>
+                <input id="sim-games-count" type="number" min="1" max="500" value="20" />
+              </div>
+              <div class="form-group">
+                <label for="sim-max-moves">Лимит ходов</label>
+                <input id="sim-max-moves" type="number" min="10" max="1000" value="150" />
+              </div>
+            </div>
+
+            <button id="btn-run-series" class="btn btn-primary btn-full">Запустить серию партий</button>
+          </div>
+
+          <div class="panel-card">
+            <h2>Автоматический турнир</h2>
+            <p class="muted-text">Круговой турнир между всеми 5 стратегиями: каждая пара играет равное число партий за белых и за чёрных.</p>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="tour-difficulty">Сложность ботов</label>
+                <select id="tour-difficulty"></select>
+              </div>
+              <div class="form-group">
+                <label for="tour-rounds">Кругов (×20 партий)</label>
+                <input id="tour-rounds" type="number" min="1" max="15" value="1" />
+              </div>
+            </div>
+
+            <button id="btn-run-tournament" class="btn btn-accent btn-full">Запустить турнир</button>
+
+            <div class="sim-playback-box">
+              <div class="progress-bar-track">
+                <div id="sim-progress-fill" class="progress-bar-fill" style="width: 0%;"></div>
+              </div>
+              <div class="progress-meta">
+                <span id="sim-status-text">Готов к запуску</span>
+                <span id="sim-progress-count">0 / 0</span>
+              </div>
+              <div class="btn-row">
+                <button id="btn-sim-pause" class="btn btn-secondary" disabled>Остановить</button>
+                <button id="btn-sim-reset" class="btn btn-ghost" disabled>Сбросить</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header-row">
+              <h2>Проверка правил (автотесты)</h2>
+              <button id="btn-run-rule-tests" class="btn btn-secondary btn-sm">Проверить</button>
+            </div>
+            <div id="rule-tests-summary" class="muted-text">Нажмите «Проверить», чтобы прогнать модульные тесты ядра и ботов.</div>
+            <ul id="rule-tests-list" class="rule-tests-list"></ul>
+          </div>
+        </section>
+
+        <!-- Правая колонка: статистика и рейтинг Elo -->
+        <section class="testing-stats-col">
+          <div class="panel-card">
+            <div class="card-header-row">
+              <h2>Сводка текущей симуляции</h2>
+              <span class="badge-muted" id="sim-games-badge">0 партий</span>
+            </div>
+            <div class="stats-kpi-grid">
+              <div class="kpi-box">
+                <span class="kpi-label">Победы белых</span>
+                <strong id="kpi-white-wins">0</strong>
+                <small id="kpi-white-pct">0%</small>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Победы чёрных</span>
+                <strong id="kpi-black-wins">0</strong>
+                <small id="kpi-black-pct">0%</small>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Ничьи</span>
+                <strong id="kpi-draws">0</strong>
+                <small id="kpi-draws-pct">0%</small>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Средн. длительность</span>
+                <strong id="kpi-avg-moves">0</strong>
+                <small>полных ходов</small>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Средн. захватов</span>
+                <strong id="kpi-avg-captures">0</strong>
+                <small>за партию</small>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Средн. очки (Б / Ч)</span>
+                <strong id="kpi-avg-scores">0 / 0</strong>
+                <small>итоговый счёт</small>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Удержание D4</span>
+                <strong id="kpi-avg-d4">0</strong>
+                <small>циклов за партию</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header-row">
+              <h2>Рейтинг Elo и статистика стратегий (сохраняется локально)</h2>
+              <div class="btn-inline-group">
+                <button id="btn-reset-stats" class="btn btn-ghost btn-sm">Сбросить статистику</button>
+                <button id="btn-reset-elo" class="btn btn-ghost btn-sm">Сбросить Elo</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="stats-table">
+                <thead>
+                  <tr>
+                    <th>Стратегия</th>
+                    <th>Elo</th>
+                    <th>Партий</th>
+                    <th>Побед %</th>
+                    <th>За белых %</th>
+                    <th>За чёрных %</th>
+                    <th>Ср. очки</th>
+                    <th>Ср. удерж. D4</th>
+                  </tr>
+                </thead>
+                <tbody id="elo-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h2>Последние партии симуляции</h2>
+            <div class="table-scroll">
+              <table class="stats-table compact">
+                <thead>
+                  <tr>
+                    <th>Белые</th>
+                    <th>Чёрные</th>
+                    <th>Итог</th>
+                    <th>Счёт</th>
+                    <th>Ходов</th>
+                    <th>Причина</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-sim-games-body">
+                  <tr><td colspan="6" class="muted-cell">Запустите серию или турнир, чтобы увидеть результаты партий.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ==================== ВКЛАДКА: ПРАВИЛА ==================== -->
+    <main id="tab-rules" class="tab-panel">
+      <div class="rules-container">
+        <div class="panel-card">
+          <h2>Правила игры «Ядро 7×7»</h2>
+          <div class="rules-grid">
+            <div class="rule-block">
+              <h3>1. Поле и начальная позиция</h3>
+              <ul>
+                <li>Поле 7×7: столбцы <strong>A–G</strong>, строки <strong>1–7</strong>. Клетки <strong>A1</strong> и <strong>G7</strong> — чёрные, цвета чередуются.</li>
+                <li>Центральная клетка <strong>D4</strong> — <strong>Ядро</strong> (зелёная). Центральная зона 3×3: C3–E5.</li>
+                <li>Белые (6 фигур): A1, A2, A3, B1, B2, C1. Чёрные (6 фигур): G7, G6, G5, F7, F6, E7.</li>
+                <li>Оба игрока начинают с <strong>6 очков</strong>. Белые ходят первыми.</li>
+              </ul>
+            </div>
+
+            <div class="rule-block">
+              <h3>2. Обычное движение и цветовой режим</h3>
+              <ul>
+                <li>Каждая фигура ходит на <strong>1 клетку по диагонали</strong>.</li>
+                <li>В начале игры цветовой режим фигуры (Белый или Чёрный) равен цвету её стартовой клетки.</li>
+                <li>В обычном режиме фигура может двигаться только по пустым клеткам своего цветового режима.</li>
+                <li>Занимать клетку со своей или чужой фигурой обычным способом запрещено.</li>
+              </ul>
+            </div>
+
+            <div class="rule-block">
+              <h3>3. Механика Ядра D4</h3>
+              <ul>
+                <li><strong>Вход:</strong> любая фигура из зоны 3×3 может перейти на D4 независимо от цветового режима. Если на D4 стоит враг, он захватывается, а атакующая фигура занимает Ядро. На свою фигуру войти нельзя.</li>
+                <li><strong>Выход:</strong> с D4 можно уйти на любую из 8 окружающих пустых клеток (по диагонали или прямой), независимо от режима. После выхода фигура получает цветовой режим клетки назначения. Приземляться на вражеские фигуры при выходе запрещено.</li>
+                <li>Фигуру можно оставлять на D4, совершая ходы другими фигурами.</li>
+              </ul>
+            </div>
+
+            <div class="rule-block">
+              <h3>4. Боковой захват</h3>
+              <ul>
+                <li>При любом <strong>диагональном</strong> перемещении (обычный ход, диагональный вход на D4, диагональный выход из D4) проверяются две боковые клетки относительно направления хода. Например, при A1 → B2 проверяются A2 и B1.</li>
+                <li>Вражеские фигуры на этих двух клетках захватываются и снимаются с доски. Свои фигуры не захватываются.</li>
+                <li>При движении по прямой (вертикаль/горизонталь при входе/выходе D4) бокового захвата нет.</li>
+              </ul>
+            </div>
+
+            <div class="rule-block">
+              <h3>5. Очки, победа и лимит ходов</h3>
+              <ul>
+                <li>За каждую захваченную фигуру: атакующий получает <strong>+1 очко</strong>, соперник теряет <strong>−1 очко</strong>. Ноль и отрицательный счёт допустимы.</li>
+                <li><strong>Удержание D4:</strong> если фигура остаётся на D4 к моменту наступления следующего хода её владельца, он получает <strong>+1 очко</strong> (за само попадание на D4 очки не даются).</li>
+                <li><strong>Победа в ходе партии:</strong> 1) набрать 10 очков; 2) захватить все фигуры противника; 3) лишить противника всех законных ходов.</li>
+                <li><strong>При достижении лимита ходов (по умолчанию 150 полных ходов):</strong> побеждает игрок с большим количеством очков; если очков поровну — побеждает тот, чья фишка стоит на Ядре D4; если D4 свободно — объявляется ничья.</li>
+                <li>Пропуск хода запрещён. Повторение ходов разрешено без штрафа.</li>
+              </ul>
+            </div>
+
+            <div class="rule-block">
+              <h3>6. Обозначения и помощники</h3>
+              <ul>
+                <li><strong>Ромб внутри фишки</strong> показывает её текущий цветовой режим движения (светлый — по белым клеткам, тёмный — по чёрным).</li>
+                <li>Кнопка <strong>«Подсказать ход»</strong> находит и подсвечивает на доске лучший ход для текущей позиции.</li>
+                <li>Переключатель <strong>«Стрелочки атак врага»</strong> показывает, какими ходами соперник может напасть на ваши фигуры (включая боковые захваты и атаку на D4).</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="bots.js"></script>
+  <script src="stats.js"></script>
+  <script src="tests.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
